@@ -1,0 +1,144 @@
+#IMPORT SECTION - Imports Tkinter and messagebox that I can use as a built-in GUI for the student portal.
+import tkinter as tk
+from tkinter import messagebox
+
+#Sets the parent class as "User": Which holds the attributes for subclass/child class.
+#This class stores basic user info like username and password.
+class User:
+    def __init__(self, username, password): #Attributes of User class (username and password). self to call the object, which is user.
+        self.username = username #Creates Attributes for the object, user, which can be called.
+        self.password = password #Stores the password securely in memory for this version.
+
+#Student class inherits from User to add student-specific features.
+#For Version 1, it just extends the basic user with placeholders for future data like grades and attendance.
+class Student(User):
+    def __init__(self, username, password):
+        super().__init__(username, password) #Calls the parent User class init to set username and password.
+        self.grades = None #Placeholder for grades - not used in Version 1.
+        self.attendance = None #Placeholder for attendance - not used in Version 1.
+
+#Main class for the Student Portal application.
+#Handles the GUI setup, user management in memory, and navigation between screens.
+class StudentPortal:
+    def __init__(self):
+        #Sets up the main Tkinter window for the portal.
+        self.root = tk.Tk()
+        self.root.title("Student Portal v1") #Title of the window.
+        self.root.geometry("300x200") #Size of the window - width x height.
+        
+        #Dictionary to hold all users in memory (no file storage for Version 1).
+        self.users = {}
+        
+        #Load default users into memory at startup.
+        self.load_users()
+        #Show the main menu when the app starts.
+        self.show_main_menu()
+
+    #Method to load default users into the users dictionary.
+    #For Version 1, we just create some default students in memory - no file loading.
+    def load_users(self):
+        #Start with default users for testing.
+        self.users = {
+            "admin": Student("admin", "admin123"), #Default admin user.
+            "test": Student("test", "password") #Default test student user.
+        }
+        #No file saving or loading in Version 1 - everything stays in memory.
+
+    #Method to show the login screen.
+    #Clears the current screen and builds a simple login form.
+    def show_login(self):
+        self.clear_screen() #Remove any existing widgets from the screen.
+        tk.Label(self.root, text="Login").pack(pady=10) #Title label for login.
+        
+        #Username input field.
+        tk.Label(self.root, text="Username:").pack()
+        self.login_user = tk.Entry(self.root) #Entry widget for username.
+        self.login_user.pack()
+        
+        #Password input field.
+        tk.Label(self.root, text="Password:").pack()
+        self.login_pass = tk.Entry(self.root, show="*") #Entry widget for password (hides input with *).
+        self.login_pass.pack()
+        
+        #Submit button to check login credentials.
+        tk.Button(self.root, text="Submit", command=self.check_login).pack(pady=10)
+        #Back button to return to main menu.
+        tk.Button(self.root, text="Back", command=self.show_main_menu).pack()
+
+    #Method to show the add user screen.
+    #Clears the current screen and builds a form to create a new student.
+    def show_add_user(self):
+        self.clear_screen() #Remove any existing widgets from the screen.
+        tk.Label(self.root, text="Add Student").pack(pady=10) #Title label for adding a student.
+        
+        #New username input field.
+        tk.Label(self.root, text="Username:").pack()
+        self.new_user = tk.Entry(self.root) #Entry widget for new username.
+        self.new_user.pack()
+        
+        #New password input field.
+        tk.Label(self.root, text="Password:").pack()
+        self.new_pass = tk.Entry(self.root, show="*") #Entry widget for new password (hides input with *).
+        self.new_pass.pack()
+        
+        #Create button to add the new user.
+        tk.Button(self.root, text="Create", command=self.create_user).pack(pady=10)
+        #Back button to return to main menu.
+        tk.Button(self.root, text="Back", command=self.show_main_menu).pack()
+
+    #Helper method to clear the screen by destroying all child widgets.
+    #This keeps the interface clean when switching between menus.
+    def clear_screen(self):
+        for widget in self.root.winfo_children():
+            widget.destroy() #Destroys each widget on the root window.
+
+    #Method to show the main menu screen.
+    #This is the starting point with options for login, adding users, or exiting.
+    def show_main_menu(self):
+        self.clear_screen() #Clear any existing widgets.
+        tk.Label(self.root, text="Main Menu").pack(pady=20) #Title label for main menu.
+        
+        #List of menu options as tuples: (button text, command function).
+        options = [
+            ("1. Login", self.show_login), #Button to go to login screen.
+            ("2. Add Student", self.show_add_user), #Button to go to add user screen.
+            ("3. Exit", self.root.quit) #Button to close the application.
+        ]
+        
+        #Create and pack a button for each option.
+        for text, cmd in options:
+            tk.Button(self.root, text=text, width=15, command=cmd).pack(pady=5)
+
+    #Method to check login credentials.
+    #Gets input from the login fields and verifies against stored users.
+    def check_login(self):
+        username = self.login_user.get() #Retrieve entered username.
+        password = self.login_pass.get() #Retrieve entered password.
+        
+        #Check if username exists and password matches.
+        if username in self.users and self.users[username].password == password:
+            messagebox.showinfo("Success", f"Welcome {username}!") #Success message if login is valid.
+        else:
+            messagebox.showerror("Error", "Invalid login") #Error message if login fails.
+
+    #Method to create a new student user.
+    #Adds the user to the in-memory dictionary if the username is unique.
+    def create_user(self):
+        username = self.new_user.get() #Retrieve new username.
+        password = self.new_pass.get() #Retrieve new password.
+        
+        #Check if username already exists.
+        if username in self.users:
+            messagebox.showerror("Error", "Username exists") #Error if username is taken.
+        else:
+            #Create a new Student object and add to users dictionary.
+            self.users[username] = Student(username, password)
+            messagebox.showinfo("Success", "Account created!") #Success message.
+            self.show_main_menu() #Return to main menu after creation.
+            #No saving to file in Version 1 - data is only in memory.
+
+#Entry point to run the application.
+#Creates an instance of StudentPortal and starts the Tkinter event loop.
+if __name__ == "__main__":
+    app = StudentPortal() #Instantiate the portal app.
+    app.root.mainloop() #Run the main GUI loop to keep the window open and responsive.
