@@ -14,6 +14,8 @@ class User:
 class Student(User):
     def __init__(self, username, password):
         super().__init__(username, password) 
+        self.grades = None 
+        self.attendance = None 
 
 #Main class for the Student Portal application.
 #Handles the GUI setup, and navigation between screens.
@@ -40,7 +42,7 @@ class StudentPortal:
             "admin": Student("admin", "admin123"), #Default admin user.
             "test": Student("test", "password") #Default test student user.
         }
-        #No file saving or loading in Version 1 - everything stays in memory.
+        
 
     #Method to show the login screen.
     #Clears the current screen and builds a simple login form.
@@ -63,6 +65,27 @@ class StudentPortal:
         #Back button to return to main menu.
         tk.Button(self.root, text="Back", command=self.show_main_menu).pack()
 
+    #Method to show the add user screen.
+    #Clears the current screen and builds a form to create a new student.
+    def show_add_user(self):
+        self.clear_screen() #Remove any existing widgets from the screen.
+        tk.Label(self.root, text="Add Student").pack(pady=10) #Title label for adding a student.
+        
+        #New username input field.
+        tk.Label(self.root, text="Username:").pack()
+        self.new_user = tk.Entry(self.root) #Entry widget for new username.
+        self.new_user.pack()
+        
+        #New password input field.
+        tk.Label(self.root, text="Password:").pack()
+        self.new_pass = tk.Entry(self.root) #Entry widget for new password (hides input with *).
+        self.new_pass.pack()
+        
+        #Create button to add the new user.
+        tk.Button(self.root, text="Create", command=self.create_user).pack(pady=10)
+        #Back button to return to main menu.
+        tk.Button(self.root, text="Back", command=self.show_main_menu).pack()
+
     #Helper method to clear the screen by destroying all child widgets.
     #This keeps the interface clean when switching between menus.
     def clear_screen(self):
@@ -78,6 +101,7 @@ class StudentPortal:
         #List of menu options as tuples: (button text, command function).
         options = [
             ("1. Login", self.show_login), #Button to go to login screen.
+            ("2. Add Student", self.show_add_user), #Button to go to add user screen.
             ("3. Exit", self.root.quit) #Button to close the application.
         ]
         
@@ -96,6 +120,22 @@ class StudentPortal:
             messagebox.showinfo("Success", f"Welcome {username}!") #Success message if login is valid.
         else:
             messagebox.showerror("Error", "Invalid login") #Error message if login fails.
+
+    #Method to create a new student user.
+    #Adds the user to the in-memory dictionary if the username is unique.
+    def create_user(self):
+        username = self.new_user.get() #Retrieve new username.
+        password = self.new_pass.get() #Retrieve new password.
+        
+        #Check if username already exists.
+        if username in self.users:
+            messagebox.showerror("Error", "Username exists") #Error if username is taken.
+        else:
+            #Create a new Student object and add to users dictionary.
+            self.users[username] = Student(username, password)
+            messagebox.showinfo("Success", "Account created!") #Success message.
+            self.show_main_menu() #Return to main menu after creation.
+            #No saving to file in Version 1 - data is only in memory.
 
 #Entry point to run the application.
 #Creates an instance of StudentPortal and starts the Tkinter event loop.
