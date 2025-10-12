@@ -1,144 +1,316 @@
-#IMPORT SECTION - Imports Tkinter and messagebox that I can use as a built-in GUI for the student portal.
-import tkinter as tk
-from tkinter import messagebox
+# IMPORTS SECTION
 
-#Sets the parent class as "User": Which holds the attributes for subclass/child class.
-#This class stores basic user info like username and password.
+import tkinter as tk  # Here, I import the core Tkinter library to build the GUI
+from tkinter import messagebox  # I use this for showing success or error popups to the user
+import csv  # In this app, I handle reading and writing user data to a CSV file
+import os  # I need this to check if files like the CSV or images exist
+from PIL import Image, ImageTk  # I rely on Pillow for loading and resizing images, and ImageTk makes them compatible with Tkinter
+
+
+# USER CLASS SECTION
+
+# Base User class: This is my simple data holder for username and password.
 class User:
-    def __init__(self, username, password): #Attributes of User class (username and password). self to call the object, which is user.
-        self.username = username #Creates Attributes for the object, user, which can be called.
-        self.password = password #Stores the password securely in memory for this version.
+    def __init__(self, username, password):
+        self.username = username  # Here, I store the username as a string
+        self.password = password  # I store the password as a plain string too (in a real app, I'd hash this for security!)
 
-#Student class inherits from User to add student-specific features.
 
+# STUDENT CLASS SECTION
+
+# Student class: This inherits from User, and I keep it simple without extra features.
 class Student(User):
     def __init__(self, username, password):
-        super().__init__(username, password) 
-        self.grades = None 
-        self.attendance = None 
+        super().__init__(username, password)  # In this init, I call the parent's method to set up username and password
 
-#Main class for the Student Portal application.
-#Handles the GUI setup, and navigation between screens.
+
+# STUDENTPORTAL CLASS SECTION
+
+# Main StudentPortal class: This is where I handle the whole GUI, users, and navigation between screens.
 class StudentPortal:
     def __init__(self):
-        #Sets up the main Tkinter window for the portal.
+        # Here, I create the main Tkinter window to start the app
         self.root = tk.Tk()
-        self.root.title("Student Portal v1") #Title of the window.
-        self.root.geometry("300x200") #Size of the window - width x height.
+        self.root.title("Student Portal v1")  # I set the window title to something descriptive
+        self.root.geometry("300x200")  # I start with this initial window size (width x height) for the main menu
         
-        #Dictionary to hold all users
+        # In this dictionary, I store all users (key is username, value is a Student object)
         self.users = {}
+        # This is the name of the CSV file I use for saving user data persistently
+        self.csv_file = "users.csv"
         
-        #Load default users into memory at startup.
+        # Here, I track the login state and the current user
+        self.logged_in = False
+        self.current_user = None
+        
+        # On startup, I load users from the CSV, or create defaults if something goes wrong
         self.load_users()
-        #Show the main menu when the app starts.
+        # This is where I show the main menu as the starting screen
         self.show_main_menu()
 
-    #Method to load default users into the users dictionary.
-    #For Version 1, we just create some default students in memory - no file loading.
-    def load_users(self):
-        #Start with default users for testing.
-        self.users = {
-            "admin": Student("admin", "admin123"), #Default admin user.
-            "test": Student("test", "password") #Default test student user.
-        }
-        
+    # Utility Methods
+    def toggle_password(self, entry, button):
+        # In this method, I check the current state: if it's showing '*', the password is hidden
+        if entry.cget('show') == '*':
+            entry.config(show='')  # Here, I reveal the text
+            button.config(text='Hide')  # I update the button to say 'Hide' now
+        else:
+            entry.config(show='*')  # Otherwise, I hide the text again
+            button.config(text='Show')  # And change the button back to 'Show'
 
-    #Method to show the login screen.
-    #Clears the current screen and builds a simple login form.
+    def load_users(self):
+        """This is my simple method for loading users from the CSV file"""
+        try:
+            # First, I check if the CSV file exists
+            if os.path.exists(self.csv_file):
+                # If it does, I open and read the CSV
+                with open(self.csv_file, 'r') as file:
+                    reader = csv.reader(file)
+                    # I loop through each row, assuming the format is username,password
+                    for row in reader:
+                        if len(row) >= 2:  # I make sure the row has at least username and password
+                            username, password = row[0], row[1]
+                            # Here, I create a Student object and add it to my users dict
+                            self.users[username] = Student(username, password)
+            else:
+                # If no file exists yet, I create some default users
+                self.users = {
+                    "admin": Student("admin", "admin123"),  # This is my default admin account
+                    "test": Student("test", "password")     # And this is a default test account
+                }
+                # After creating them, I save these defaults to the CSV for next time
+                self.save_users()
+        except:
+            # If anything goes wrong (like file permissions or corruption), I fall back to defaults
+            # In a real app, I'd log the error here for debugging
+            self.users = {
+                "admin": Student("admin", "admin123"),
+                "test": Student("test", "password")
+            }
+
+    def save_users(self):
+        """This is my simple method for saving users to the CSV file"""
+        try:
+            # I open the CSV in write mode, which overwrites the existing file
+            with open(self.csv_file, 'w', newline='') as file:
+                writer = csv.writer(file)
+                # I loop through each user and write a row: username,password
+                for username, student in self.users.items():
+                    writer.writerow([username, student.password])
+        except:
+            # If saving fails (like disk full), I show an error popup
+            messagebox.showerror("Error", "Could not save user data")
+
+    # Screen Methods
     def show_login(self):
-        self.clear_screen() #Remove any existing widgets from the screen.
-        tk.Label(self.root, text="Login").pack(pady=10) #Title label for login.
+        # Here, I clear the current screen by destroying all widgets
+        self.clear_screen()
+        # I add a title label at the top
+        tk.Label(self.root, text="Login").pack(pady=10)
         
-        #Username input field.
+        # This is where I add the username label and entry field
         tk.Label(self.root, text="Username:").pack()
-        self.login_user = tk.Entry(self.root) #Entry widget for username.
+        self.login_user = tk.Entry(self.root)  # I create an entry for the username
         self.login_user.pack()
         
-        #Password input field.
-        tk.Label(self.root, text="Password:").pack()
-        self.login_pass = tk.Entry(self.root) #Entry widget for password (hides input with *).
-        self.login_pass.pack()
+        # In this frame, I group the password label, entry, and toggle button together
+        pass_frame = tk.Frame(self.root)
+        pass_frame.pack(pady=5)
+        # I put the password label inside the frame, aligned to the left
+        tk.Label(pass_frame, text="Password:", anchor=tk.W).pack()
+        # This inner frame helps align the entry and button
+        pw_inner = tk.Frame(pass_frame)
+        pw_inner.pack(anchor=tk.W)
+        # I create the password entry, starting hidden with '*'
+        self.login_pass = tk.Entry(pw_inner, show='*', width=20)
+        self.login_pass.pack(side=tk.LEFT)
+        # This toggle button calls my toggle_password method with the entry and itself
+        self.toggle_btn_login = tk.Button(pw_inner, text="Show", 
+                                          command=lambda: self.toggle_password(self.login_pass, self.toggle_btn_login))
+        self.toggle_btn_login.pack(side=tk.LEFT, padx=(5, 0))  # I pack it to the left with some padding
         
-        #Submit button to check login credentials.
+        # This button submits the login info
         tk.Button(self.root, text="Submit", command=self.check_login).pack(pady=10)
-        #Back button to return to main menu.
+        # And this one goes back to the main menu
         tk.Button(self.root, text="Back", command=self.show_main_menu).pack()
 
-    #Method to show the add user screen.
-    #Clears the current screen and builds a form to create a new student.
     def show_add_user(self):
-        self.clear_screen() #Remove any existing widgets from the screen.
-        tk.Label(self.root, text="Add Student").pack(pady=10) #Title label for adding a student.
+        # I start by clearing the screen
+        self.clear_screen()
+        # Here, I add the title
+        tk.Label(self.root, text="Add Student").pack(pady=10)
         
-        #New username input field.
+        # This is the username label and entry
         tk.Label(self.root, text="Username:").pack()
-        self.new_user = tk.Entry(self.root) #Entry widget for new username.
+        self.new_user = tk.Entry(self.root)
         self.new_user.pack()
         
-        #New password input field.
-        tk.Label(self.root, text="Password:").pack()
-        self.new_pass = tk.Entry(self.root) #Entry widget for new password (hides input with *).
-        self.new_pass.pack()
+        # I set up the password frame just like in login
+        pass_frame = tk.Frame(self.root)
+        pass_frame.pack(pady=5)
+        tk.Label(pass_frame, text="Password:", anchor=tk.W).pack()
+        pw_inner = tk.Frame(pass_frame)
+        pw_inner.pack(anchor=tk.W)
+        # New password entry, hidden at first
+        self.new_pass = tk.Entry(pw_inner, show='*', width=20)
+        self.new_pass.pack(side=tk.LEFT)
+        # Toggle button for the new password
+        self.toggle_btn_new = tk.Button(pw_inner, text="Show", 
+                                        command=lambda: self.toggle_password(self.new_pass, self.toggle_btn_new))
+        self.toggle_btn_new.pack(side=tk.LEFT, padx=(5, 0))
         
-        #Create button to add the new user.
+        # This button creates the new user
         tk.Button(self.root, text="Create", command=self.create_user).pack(pady=10)
-        #Back button to return to main menu.
+        # Back to main menu
         tk.Button(self.root, text="Back", command=self.show_main_menu).pack()
 
-    #Helper method to clear the screen by destroying all child widgets.
-    #This keeps the interface clean when switching between menus.
-    def clear_screen(self):
-        for widget in self.root.winfo_children():
-            widget.destroy() #Destroys each widget on the root window.
-
-    #Method to show the main menu screen.
-    #This is the starting point with options for login, adding users, or exiting.
-    def show_main_menu(self):
-        self.clear_screen() #Clear any existing widgets.
-        tk.Label(self.root, text="Main Menu").pack(pady=20) #Title label for main menu.
+    def show_past_exams(self):
+        # I clear the screen and resize the window for viewing the image better
+        self.clear_screen()
+        self.root.geometry("600x700")  # This larger size works well for the image (I can adjust if needed)
+        # Title for the screen
+        tk.Label(self.root, text="Past Exam Questions").pack(pady=10)
         
-        #List of menu options as tuples: (button text, command function).
+        # This main frame holds the scrollable canvas
+        scroll_frame = tk.Frame(self.root)
+        scroll_frame.pack(fill=tk.BOTH, expand=True, pady=10)  # I make it fill the available space
+        
+        # Here, I create the canvas for drawing the image, with a white background
+        canvas = tk.Canvas(scroll_frame, bg='white')
+        # I link a vertical scrollbar to the canvas
+        v_scrollbar = tk.Scrollbar(scroll_frame, orient=tk.VERTICAL, command=canvas.yview)
+        canvas.configure(yscrollcommand=v_scrollbar.set)  # This connects the scrolling
+        
+        # I pack the scrollbar on the right and the canvas on the left, filling space
+        v_scrollbar.pack(side=tk.RIGHT, fill=tk.Y)
+        canvas.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
+        
+        # Now, I try to load and display the image
+        try:
+            # I open the image file (I can adjust the path if it's not in the same folder)
+            image = Image.open("past_exams.jpg")
+            # Here, I preserve the aspect ratio by resizing to a max width, calculating the height proportionally
+            original_width, original_height = image.size
+            max_width = 800  # I set this max width to fit nicely
+            aspect_ratio = original_height / original_width
+            new_width = max_width
+            new_height = int(new_width * aspect_ratio)
+            image = image.resize((new_width, new_height), Image.Resampling.LANCZOS)
+            # I convert it to a Tkinter PhotoImage
+            photo = ImageTk.PhotoImage(image)
+            # This draws the image on the canvas at the top-left
+            canvas.create_image(0, 0, anchor=tk.NW, image=photo)
+            # I keep a reference to the photo so it doesn't get garbage collected
+            canvas.image = photo
+            # This sets the scroll region to the image's bounds (my image, past_exams)
+            canvas.config(scrollregion=canvas.bbox(tk.ALL))
+        except Exception as e:
+            # If the image fails to load (like file not found), I draw some error text instead
+            # I center it on the canvas (adjusted for the larger size)
+            canvas.create_text(250, 250, text=f"Image not found (error: {str(e)}).\n"
+                                              "Place 'past_exams.jpg' in the script directory "
+                                              "for a scrollable image.", 
+                               fill='black', anchor=tk.CENTER)
+            # And update the scroll region for the text
+            canvas.config(scrollregion=canvas.bbox(tk.ALL))
+        
+        # This back button returns to the dashboard (only available after login)
+        tk.Button(self.root, text="Back to Dashboard", command=self.show_dashboard).pack(pady=10)
+
+    def show_dashboard(self):
+        # I clear the screen first
+        self.clear_screen()
+        # Welcome message with the current user's name
+        welcome_label = tk.Label(self.root, text=f"Welcome, {self.current_user}!")
+        welcome_label.pack(pady=20)
+        
+        # This button is for past exam questions (only shown after login)
+        tk.Button(self.root, text="Past Exam Questions", width=20, 
+                  command=self.show_past_exams).pack(pady=5)
+        
+        # Logout button at the bottom
+        tk.Button(self.root, text="Logout", width=20, command=self.logout).pack(pady=5)
+
+    def logout(self):
+        # Here, I reset the login state
+        self.logged_in = False
+        self.current_user = None
+        # I show a success message
+        messagebox.showinfo("Logout", "Logged out successfully!")
+        # Then, I go back to the main menu
+        self.show_main_menu()
+
+    def clear_screen(self):
+        # In this method, I destroy all child widgets of the root to clear the screen
+        for widget in self.root.winfo_children():
+            widget.destroy()
+
+    def show_main_menu(self):
+        # If the user is already logged in, I show the dashboard instead
+        if self.logged_in:
+            self.show_dashboard()
+            return
+        
+        # Otherwise, I clear the screen for the pre-login menu
+        self.clear_screen()
+        # Title with some padding
+        tk.Label(self.root, text="Main Menu").pack(pady=20)
+        
+        # This list holds my menu options: each is a button text and its command function (no past exams here pre-login)
         options = [
-            ("1. Login", self.show_login), #Button to go to login screen.
-            ("2. Add Student", self.show_add_user), #Button to go to add user screen.
-            ("3. Exit", self.root.quit) #Button to close the application.
+            ("1. Login", self.show_login),          # This navigates to the login screen
+            ("2. Add Student", self.show_add_user), # This goes to add a new user
+            ("3. Exit", self.root.quit)             # This quits the app
         ]
         
-        #Create and pack a button for each option.
+        # I create and pack a button for each option
         for text, cmd in options:
-            tk.Button(self.root, text=text, width=15, command=cmd).pack(pady=5)
+            tk.Button(self.root, text=text, width=20, command=cmd).pack(pady=5)
 
-    #Method to check login credentials.
-    #Gets input from the login fields and verifies against stored users.
+    # Action Methods
     def check_login(self):
-        username = self.login_user.get() #Retrieve entered username.
-        password = self.login_pass.get() #Retrieve entered password.
+        # I get the values from the entry fields
+        username = self.login_user.get()
+        password = self.login_pass.get()
         
-        #Check if username exists and password matches.
+        # Here, I check if the username exists and the password matches
         if username in self.users and self.users[username].password == password:
-            messagebox.showinfo("Success", f"Welcome {username}!") #Success message if login is valid.
+            # If it does, I set the login state and current user
+            self.logged_in = True
+            self.current_user = username
+            # Show a welcome message
+            messagebox.showinfo("Success", f"Welcome {username}!")
+            # Then, I show the dashboard with the past exams button
+            self.show_dashboard()
         else:
-            messagebox.showerror("Error", "Invalid login") #Error message if login fails.
+            # Otherwise, I show an error
+            messagebox.showerror("Error", "Invalid login")
 
-    #Method to create a new student user.
-    #Adds the user to the in-memory dictionary if the username is unique.
     def create_user(self):
-        username = self.new_user.get() #Retrieve new username.
-        password = self.new_pass.get() #Retrieve new password.
+        # I get the values from the entry fields
+        username = self.new_user.get()
+        password = self.new_pass.get()
         
-        #Check if username already exists.
+        # First, I check if the username already exists
         if username in self.users:
-            messagebox.showerror("Error", "Username exists") #Error if username is taken.
+            # If it does, show an error
+            messagebox.showerror("Error", "Username exists")
         else:
-            #Create a new Student object and add to users dictionary.
+            # Otherwise, I create a new Student and add it to the dictionary
             self.users[username] = Student(username, password)
-            messagebox.showinfo("Success", "Account created!") #Success message.
-            self.show_main_menu() #Return to main menu after creation.
-            #No saving to file in Version 1 - data is only in memory.
+            # I save it to the CSV for persistence
+            self.save_users()
+            # Show success
+            messagebox.showinfo("Success", "Account created and saved!")
+            # Go back to the main menu
+            self.show_main_menu()
 
-#Entry point to run the application.
-#Creates an instance of StudentPortal and starts the Tkinter event loop.
+
+# ENTRY POINT SECTION (RUNNING THE APP)
+
+# This is the entry point: I run the app only if this script is executed directly.
 if __name__ == "__main__":
-    app = StudentPortal() #Instantiate the portal app.
-    app.root.mainloop() #Run the main GUI loop to keep the window open and responsive.
+    # Here, I create an instance of StudentPortal
+    app = StudentPortal()
+    # And start the Tkinter event loop to keep the app running
+    app.root.mainloop()
